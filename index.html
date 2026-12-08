@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎄 Sorteo Secreto de Navidad</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap');
+    body { font-family: 'Outfit', sans-serif; background: radial-gradient(circle at top, #1e293b, #0f172a); color: #f8fafc; }
+    .glass { background: rgba(30, 41, 59, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Barra superior -->
+  <header class="glass sticky top-0 z-40 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <span class="text-2xl">🎁</span>
+      <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-amber-400">Navidad Secreta</h1>
+    </div>
+    <nav class="flex gap-2">
+      <button onclick="switchTab('registro')" id="tab-registro" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-amber-500 text-slate-950">1. Mis Regalos</button>
+      <button onclick="switchTab('sorteo')" id="tab-sorteo" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700">2. Sorteo</button>
+      <button onclick="switchTab('tv')" id="tab-tv" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">📺 Modo TV</button>
+    </nav>
+  </header>
+
+  <main class="max-w-4xl mx-auto p-4 mt-4">
+    <!-- AVISO DE CONEXIÓN -->
+    <div id="status-banner" class="hidden mb-4 p-3 rounded-xl bg-rose-500/20 border border-rose-500 text-rose-200 text-sm"></div>
+
+    <!-- SECCIÓN 1: REGISTRO PRIVADO -->
+    <section id="view-registro" class="space-y-6">
+      <div class="glass p-6 rounded-2xl">
+        <h2 class="text-xl font-bold mb-1">¿Quién eres?</h2>
+        <p class="text-slate-400 text-sm mb-4">Elige tu perfil individual o de pareja y pon un PIN de 4 números para que nadie vea tus regalos.</p>
+        
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4" id="profile-buttons"></div>
+
+        <div id="pin-box" class="hidden bg-slate-900/80 p-4 rounded-xl border border-slate-700 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-amber-400" id="selected-profile-label"></span>
+            <button onclick="logoutProfile()" class="text-xs text-slate-400 underline">Cambiar</button>
+          </div>
+          <div id="pin-input-area" class="flex gap-2">
+            <input type="password" id="pin-code" maxlength="4" inputmode="numeric" placeholder="PIN (4 dígitos)" class="w-40 px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-center tracking-widest font-bold text-lg focus:outline-none focus:border-amber-400" />
+            <button onclick="verifyPin()" class="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold hover:bg-amber-400">Entrar</button>
+          </div>
+          <p id="pin-hint" class="text-xs text-slate-400"></p>
+        </div>
+      </div>
+
+      <!-- PANEL PRIVADO DEL PERFIL -->
+      <div id="private-panel" class="hidden space-y-6">
+        <div class="glass p-6 rounded-2xl">
+          <h3 class="text-lg font-bold mb-3 text-emerald-400">➕ Añadir un regalo</h3>
+          <div class="grid sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">¿Para quién es?</label>
+              <select id="gift-recipient" class="w-full px-3 py-2.5 rounded-lg bg-slate-800 border border-slate-600 font-semibold">
+                <option value="Ana">Ana</option>
+                <option value="Jose">Jose</option>
+                <option value="Juan">Juan</option>
+                <option value="Sergio">Sergio</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs text-slate-400 mb-1">Nota privada (solo tú la verás para etiquetar)</label>
+              <input type="text" id="gift-note" placeholder="Ej: Caja azul grande / Libro / Perfume..." class="w-full px-3 py-2.5 rounded-lg bg-slate-800 border border-slate-600" />
+            </div>
+          </div>
+          <button onclick="addGift()" class="mt-4 w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">Guardar regalo en secreto</button>
+        </div>
+
+        <div class="glass p-6 rounded-2xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="text-lg font-bold">📦 Mis regalos guardados (<span id="my-gifts-count">0</span>)</h3>
+            <button onclick="sendEmailLabels()" id="btn-email" class="hidden px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm">✉️ Enviarme mis números por correo</button>
+          </div>
+          <div id="my-gifts-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 2: SORTEO -->
+    <section id="view-sorteo" class="hidden space-y-6">
+      <div class="glass p-6 rounded-2xl text-center space-y-4">
+        <h2 class="text-2xl font-extrabold text-amber-400">🎲 Generador de Números Aleatorios</h2>
+        <p class="text-slate-300 text-sm max-w-lg mx-auto">Cuando todos hayáis metido vuestros regalos, pulsad este botón. Mezclará todos los paquetes y asignará un número secreto a cada uno.</p>
+        <div class="inline-block px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm">
+          Total de regalos registrados ahora mismo: <strong id="total-gifts-count" class="text-amber-400 text-lg">0</strong>
+        </div>
+        <div class="pt-2 flex flex-wrap justify-center gap-3">
+          <button onclick="runRaffle()" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-base shadow-lg shadow-amber-500/20">🔀 Sortear y asignar números</button>
+          <button onclick="resetGameStatus()" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold">Reiniciar revelaciones TV</button>
+        </div>
+        <p id="raffle-status" class="text-sm text-emerald-400 font-semibold"></p>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 3: MODO GALA TV -->
+    <section id="view-tv" class="hidden space-y-6">
+      <!-- Marcador de aciertos -->
+      <div class="glass p-4 rounded-2xl flex flex-wrap items-center justify-around gap-4">
+        <div class="text-center">
+          <span class="text-xs uppercase tracking-wider text-slate-400 block">Aciertos</span>
+          <span class="font-extrabold text-amber-400">🏆 Marcador en vivo</span>
+        </div>
+        <div class="flex flex-wrap gap-3" id="scoreboard"></div>
+      </div>
+
+      <!-- Tarjetas de paquetes -->
+      <div id="tv-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- MODAL DE REVELACIÓN EN TV -->
+  <div id="reveal-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
+    <div class="glass max-w-md w-full p-6 rounded-3xl text-center space-y-5 border-2 border-amber-400/50">
+      <div class="inline-block px-4 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold text-sm" id="modal-number">Paquete #1</div>
+      <h3 class="text-2xl font-extrabold">Para: <span id="modal-recipient" class="text-amber-400"></span></h3>
+      
+      <div id="modal-step-guess" class="space-y-4">
+        <p class="text-slate-300 text-sm">Abre el paquete, míralo bien... y di en voz alta quién crees que te lo regala antes de pulsar:</p>
+        <button onclick="revealSender()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-extrabold text-lg shadow-lg">✨ ¡Descubrir quién lo regala!</button>
+      </div>
+
+      <div id="modal-step-result" class="hidden space-y-4">
+        <div class="p-4 rounded-2xl bg-slate-900 border border-emerald-500/40">
+          <p class="text-xs text-slate-400 uppercase">Este regalo es de:</p>
+          <p id="modal-sender" class="text-3xl font-extrabold text-emerald-400 mt-1"></p>
+        </div>
+        <p class="text-sm font-semibold text-slate-300">¿Ha acertado <span id="modal-recipient-2"></span>?</p>
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="markGuess(true)" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold">✅ ¡Acertó!</button>
+          <button onclick="markGuess(false)" class="py-3 rounded-xl bg-rose-600 hover:bg-rose-500 font-bold">❌ Falló</button>
+        </div>
+      </div>
+
+      <button onclick="closeModal()" class="text-xs text-slate-400 underline">Cerrar ventana</button>
+    </div>
+  </div>
+
+  <!-- FIREBASE SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBkuxF-kNcX2fMnZqwQFuXSLvzFIAJZmzE",
+      authDomain: "juego-regalos-de-navidad.firebaseapp.com",
+      projectId: "juego-regalos-de-navidad",
+      storageBucket: "juego-regalos-de-navidad.firebasestorage.app",
+      messagingSenderId: "691137760998",
+      appId: "1:691137760998:web:d400c8b44a7fcc3652b527"
+    };
+
+    const PROFILES = [
+      { id: "Ana", label: "👩 Ana", type: "individual" },
+      { id: "Jose", label: "👨 Jose", type: "individual" },
+      { id: "Juan", label: "👨 Juan", type: "individual" },
+      { id: "Sergio", label: "👨 Sergio", type: "individual" },
+      { id: "Pareja Ana y Jose", label: "💑 Ana y Jose", type: "couple" },
+      { id: "Pareja Juan y Sergio", label: "💑 Juan y Sergio", type: "couple" }
+    ];
+
+    let db, stateRef;
+    let appState = { pins: {}, gifts: [], raffled: false };
+    let currentProfile = null;
+    let unlocked = false;
+    let activeGiftId = null;
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      stateRef = doc(db, "navidad2026", "estado");
+
+      onSnapshot(stateRef, (snap) => {
+        if (snap.exists()) {
+          appState = { pins: {}, gifts: [], raffled: false, ...snap.data() };
+        }
+        renderAll();
+      }, (err) => {
+        showBanner("Error conectando con Firebase: " + err.message);
+      });
+    } catch (e) {
+      showBanner("Error inicializando Firebase: " + e.message);
+    }
+
+    function showBanner(msg) {
+      const b = document.getElementById("status-banner");
+      b.textContent = msg;
+      b.classList.remove("hidden");
+    }
+
+    async function saveState() {
+      await setDoc(stateRef, appState);
+    }
+
+    window.switchTab = (tab) => {
+      ["registro", "sorteo", "tv"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+      });
+      renderAll();
+    };
+
+    function renderProfiles() {
+      const container = document.getElementById("profile-buttons");
+      container.innerHTML = PROFILES.map(p => `
+        <button onclick="selectProfile('${p.id}')" class="p-3 rounded-xl border text-left font-bold transition ${currentProfile === p.id ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-slate-800/80 border-slate-700 hover:border-slate-500'}">
+          ${p.label}
+        </button>
+      `).join("");
+    }
+
+    window.selectProfile = (id) => {
+      currentProfile = id;
+      unlocked = false;
+      document.getElementById("pin-box").classList.remove("hidden");
+      document.getElementById("private-panel").classList.add("hidden");
+      document.getElementById("selected-profile-label").textContent = id;
+      document.getElementById("pin-code").value = "";
+      const hasPin = Boolean(appState.pins[id]);
+      document.getElementById("pin-hint").textContent = hasPin
+        ? "Introduce tu PIN de 4 números para entrar."
+        : "Primera vez: inventa un PIN de 4 números para proteger tu lista.";
+      renderProfiles();
+    };
+
+    window.logoutProfile = () => {
+      currentProfile = null;
+      unlocked = false;
+      document.getElementById("pin-box").classList.add("hidden");
+      document.getElementById("private-panel").classList.add("hidden");
+      renderProfiles();
+    };
+
+    window.verifyPin = async () => {
+      const code = document.getElementById("pin-code").value.trim();
+      if (!/^\d{4}$/.test(code)) return alert("El PIN debe tener exactamente 4 números.");
+      if (!appState.pins[currentProfile]) {
+        appState.pins[currentProfile] = code;
+        await saveState();
+      } else if (appState.pins[currentProfile] !== code) {
+        return alert("PIN incorrecto.");
+      }
+      unlocked = true;
+      document.getElementById("pin-box").classList.add("hidden");
+      document.getElementById("private-panel").classList.remove("hidden");
+      renderMyGifts();
+    };
+
+    window.addGift = async () => {
+      if (!currentProfile || !unlocked) return;
+      const recipient = document.getElementById("gift-recipient").value;
+      const note = document.getElementById("gift-note").value.trim() || "Sin nota";
+      appState.gifts.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        sender: currentProfile,
+        recipient,
+        note,
+        number: null,
+        revealed: false,
+        guessedRight: null
+      });
+      appState.raffled = false;
+      document.getElementById("gift-note").value = "";
+      await saveState();
+    };
+
+    window.deleteGift = async (id) => {
+      if (!confirm("¿Borrar este regalo?")) return;
+      appState.gifts = appState.gifts.filter(g => g.id !== id);
+      appState.raffled = false;
+      await saveState();
+    };
+
+    function renderMyGifts() {
+      if (!currentProfile || !unlocked) return;
+      const mine = appState.gifts.filter(g => g.sender === currentProfile);
+      document.getElementById("my-gifts-count").textContent = mine.length;
+      document.getElementById("btn-email").classList.toggle("hidden", !appState.raffled || mine.length === 0);
+
+      const list = document.getElementById("my-gifts-list");
+      if (mine.length === 0) {
+        list.innerHTML = `<p class="text-slate-400 text-sm">Aún no has añadido ningún regalo.</p>`;
+        return;
+      }
+      list.innerHTML = mine.map(g => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/90 border border-slate-700">
+          <div>
+            ${g.number ? `<span class="inline-block px-2.5 py-0.5 mr-2 rounded-md bg-amber-500 text-slate-950 font-extrabold text-sm">Nº ${g.number}</span>` : ''}
+            <span class="font-bold text-white">Para ${g.recipient}</span>
+            <span class="text-slate-400 text-sm block sm:inline sm:ml-2">(${g.note})</span>
+          </div>
+          <button onclick="deleteGift('${g.id}')" class="text-rose-400 hover:text-rose-300 text-xs font-bold px-2 py-1">Borrar</button>
+        </div>
+      `).join("");
+    }
+
+    window.sendEmailLabels = () => {
+      const mine = appState.gifts.filter(g => g.sender === currentProfile).sort((a,b) => a.number - b.number);
+      const lines = mine.map(g => `• Etiqueta Nº ${g.number} -> Para ${g.recipient} (${g.note})`).join("
+");
+      const subject = encodeURIComponent(`Etiquetas Navidad - ${currentProfile}`);
+      const body = encodeURIComponent(`Aquí tienes tus números secretos para pegar en cada paquete:
+
+${lines}
+
+¡No se lo enseñes a nadie!`);
+      window.location.href = `mailto:?subject=${subject}&body=${body}`;
+    };
+
+    window.runRaffle = async () => {
+      if (appState.gifts.length === 0) return alert("Aún no hay regalos guardados.");
+      if (appState.raffled && !confirm("Ya se había hecho un sorteo. ¿Seguro que quieres volver a mezclar y cambiar todos los números?")) return;
+      
+      const shuffled = [...appState.gifts];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      shuffled.forEach((g, idx) => {
+        g.number = idx + 1;
+        g.revealed = false;
+        g.guessedRight = null;
+      });
+      appState.gifts = shuffled;
+      appState.raffled = true;
+      await saveState();
+      document.getElementById("raffle-status").textContent = "✅ ¡Números asignados! Ya podéis entrar cada uno a ver vuestras etiquetas o enviarlas por correo.";
+    };
+
+    window.resetGameStatus = async () => {
+      if (!confirm("¿Volver a ocultar todos los remitentes en la TV sin cambiar los números?")) return;
+      appState.gifts.forEach(g => { g.revealed = false; g.guessedRight = null; });
+      await saveState();
+    };
+
+    function renderTV() {
+      const people = ["Ana", "Jose", "Juan", "Sergio"];
+      document.getElementById("scoreboard").innerHTML = people.map(person => {
+        const score = appState.gifts.filter(g => g.recipient === person && g.guessedRight === true).length;
+        return `<div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-sm">
+          <span class="text-slate-300">${person}:</span> <strong class="text-emerald-400 text-base">${score}</strong>
+        </div>`;
+      }).join("");
+
+      const sorted = [...appState.gifts].sort((a, b) => (a.number || 999) - (b.number || 999));
+      const grid = document.getElementById("tv-grid");
+
+      if (!appState.raffled || sorted.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center p-10 glass rounded-2xl text-slate-400">Todavía no se ha realizado el sorteo de números en la pestaña "2. Sorteo".</div>`;
+        return;
+      }
+
+      grid.innerHTML = sorted.map(g => {
+        if (g.revealed) {
+          return `
+            <div class="p-5 rounded-2xl bg-slate-900/90 border border-emerald-500/40 flex flex-col justify-between">
+              <div class="flex justify-between items-center mb-2">
+                <span class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 font-bold text-xs">Paquete #${g.number}</span>
+                <span class="text-xs font-bold ${g.guessedRight ? 'text-emerald-400' : 'text-rose-400'}">${g.guessedRight ? '✅ Acertó' : '❌ Falló'}</span>
+              </div>
+              <p class="text-lg font-bold text-slate-200">Para <span class="text-amber-400">${g.recipient}</span></p>
+              <p class="text-sm text-slate-400 mt-1">Regalo de: <strong class="text-emerald-400">${g.sender}</strong></p>
+            </div>
+          `;
+        }
+        return `
+          <button onclick="openRevealModal('${g.id}')" class="p-6 rounded-2xl glass hover:border-amber-400 transition text-left group relative overflow-hidden">
+            <div class="flex justify-between items-center mb-3">
+              <span class="px-3 py-1 rounded-full bg-amber-500 text-slate-950 font-extrabold text-sm">Paquete #${g.number}</span>
+              <span class="text-2xl group-hover:scale-110 transition">🎁</span>
+            </div>
+            <p class="text-slate-400 text-xs uppercase tracking-wider">Destinatario</p>
+            <p class="text-2xl font-extrabold text-white mt-0.5">${g.recipient}</p>
+            <p class="mt-3 text-xs text-amber-300/80 font-semibold">Regala: ❓❓❓ (Tocar para abrir)</p>
+          </button>
+        `;
+      }).join("");
+    }
+
+    window.openRevealModal = (id) => {
+      const g = appState.gifts.find(x => x.id === id);
+      if (!g) return;
+      activeGiftId = id;
+      document.getElementById("modal-number").textContent = `Paquete #${g.number}`;
+      document.getElementById("modal-recipient").textContent = g.recipient;
+      document.getElementById("modal-recipient-2").textContent = g.recipient;
+      document.getElementById("modal-sender").textContent = g.sender;
+      document.getElementById("modal-step-guess").classList.remove("hidden");
+      document.getElementById("modal-step-result").classList.add("hidden");
+      document.getElementById("reveal-modal").classList.remove("hidden");
+    };
+
+    window.revealSender = () => {
+      document.getElementById("modal-step-guess").classList.add("hidden");
+      document.getElementById("modal-step-result").classList.remove("hidden");
+      confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+    };
+
+    window.markGuess = async (isRight) => {
+      const g = appState.gifts.find(x => x.id === activeGiftId);
+      if (g) {
+        g.revealed = true;
+        g.guessedRight = isRight;
+        await saveState();
+      }
+      closeModal();
+    };
+
+    window.closeModal = () => {
+      document.getElementById("reveal-modal").classList.add("hidden");
+      activeGiftId = null;
+    };
+
+    function renderAll() {
+      renderProfiles();
+      renderMyGifts();
+      document.getElementById("total-gifts-count").textContent = appState.gifts.length;
+      renderTV();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
